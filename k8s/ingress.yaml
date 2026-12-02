@@ -6,7 +6,8 @@ metadata:
 spec:
   ingressClassName: nginx
   rules:
-    - http:
+    - host: 16-179-120-11.nip.io
+      http:
         paths:
           - path: /hello
             pathType: Prefix
@@ -15,7 +16,6 @@ spec:
                 name: hello-service
                 port:
                   number: 8081
-
           - path: /users
             pathType: Prefix
             backend:
