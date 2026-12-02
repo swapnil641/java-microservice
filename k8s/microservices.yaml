@@ -30,15 +30,23 @@ spec:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=65.0"
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /actuator/health/readiness
               port: 8081
+              scheme: HTTP
             initialDelaySeconds: 20
             periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /actuator/health/liveness
               port: 8081
+              scheme: HTTP
             initialDelaySeconds: 40
             periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
           resources:
             requests:
               cpu: 100m
@@ -53,13 +61,12 @@ metadata:
   name: hello-service
   namespace: java-microservices
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: hello-service
   ports:
     - port: 8081
       targetPort: 8081
-      nodePort: 30081
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -88,15 +95,23 @@ spec:
             - name: JAVA_TOOL_OPTIONS
               value: "-XX:MaxRAMPercentage=65.0"
           readinessProbe:
-            tcpSocket:
+            httpGet:
+              path: /actuator/health/readiness
               port: 8082
+              scheme: HTTP
             initialDelaySeconds: 20
             periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
           livenessProbe:
-            tcpSocket:
+            httpGet:
+              path: /actuator/health/liveness
               port: 8082
+              scheme: HTTP
             initialDelaySeconds: 40
             periodSeconds: 20
+            timeoutSeconds: 3
+            failureThreshold: 3
           resources:
             requests:
               cpu: 100m
@@ -111,10 +126,9 @@ metadata:
   name: user-service
   namespace: java-microservices
 spec:
-  type: NodePort
+  type: ClusterIP
   selector:
     app: user-service
   ports:
     - port: 8082
       targetPort: 8082
-      nodePort: 30082

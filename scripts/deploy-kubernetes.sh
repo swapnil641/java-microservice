@@ -125,6 +125,7 @@ cat "$WORK_DIR/dynamic-inventory.ini"
 echo "Preparing Kubernetes manifests..."
 
 cp k8s/microservices.yaml "$WORK_DIR/microservices.yaml"
+cp k8s/ingress.yaml "$WORK_DIR/ingress.yaml"
 
 sed -i \
     "s|image: hello-service:latest|image: $ECR_REGISTRY/$HELLO_ECR_REPOSITORY:$APP_VERSION|" \
@@ -186,6 +187,7 @@ echo "Starting Ansible Kubernetes deployment..."
 
 export BUILD_NUMBER="${BUILD_NUMBER:-manual}"
 export K8S_MANIFEST_SRC="$WORK_DIR/microservices.yaml"
+export K8S_INGRESS_MANIFEST_SRC="$WORK_DIR/ingress.yaml"
 export ECR_DOCKER_CONFIG_SRC="$WORK_DIR/config.json"
 
 ANSIBLE_CONFIG="$WORK_DIR/ansible/ansible.cfg" \
