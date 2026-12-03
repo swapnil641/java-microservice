@@ -4,6 +4,11 @@ pipeline {
     }
 
     parameters {
+        choice(
+            name: 'DEPLOY_TARGET',
+            choices: ['all', 'frontend'],
+            description: 'Choose full application release or frontend-only deployment'
+        )
         string(
             name: 'RELEASE_VERSION',
             defaultValue: '2.2.1',
@@ -82,17 +87,23 @@ pipeline {
                 sh '''
                     set -e
 
-                    mvn -B versions:set \
-                      -DnewVersion="$APP_VERSION" \
-                      -DgenerateBackupPoms=false \
-                      -DprocessAllModules=true
-
-                    echo "Project versions updated successfully!"
+                    if [ "$DEPLOY_TARGET" = "all" ]; then
+                        mvn -B versions:set \
+                          -DnewVersion="$APP_VERSION" \
+                          -DgenerateBackupPoms=false \
+                          -DprocessAllModules=true
+                        echo "Project versions updated successfully!"
+                    else
+                        echo "Frontend-only release: skipping Maven version updates."
+                    fi
                 '''
             }
         }
 
         stage('Build and Test All Services') {
+            when {
+                expression { params.DEPLOY_TARGET == 'all' }
+            }
             steps {
                 sh '''
                     set -e
@@ -105,6 +116,9 @@ pipeline {
         }
 
         stage('Verify Service JARs') {
+            when {
+                expression { params.DEPLOY_TARGET == 'all' }
+            }
             steps {
                 sh '''
                     set -e
@@ -125,6 +139,9 @@ pipeline {
         }
 
         stage('Archive Service JARs') {
+            when {
+                expression { params.DEPLOY_TARGET == 'all' }
+            }
             steps {
                 archiveArtifacts(
                     artifacts: 'hello-service/target/*.jar,user-service/target/*.jar',
@@ -134,6 +151,9 @@ pipeline {
         }
 
         stage('Upload Service JARs to S3') {
+            when {
+                expression { params.DEPLOY_TARGET == 'all' }
+            }
             steps {
                 sh '''
                     set -e
@@ -163,14 +183,24 @@ pipeline {
                 sh '''
                     set -e
 
-                    aws ecr describe-repositories \
-                      --repository-names \
-                      "$HELLO_ECR_REPOSITORY" \
-                      "$USER_ECR_REPOSITORY" \
-                      "$FRONTEND_ECR_REPOSITORY" \
-                      --region "$AWS_REGION"
+                    if [ "$DEPLOY_TARGET" = "frontend" ]; then
+                        aws ecr describe-repositories \
+                          --repository-names "$FRONTEND_ECR_REPOSITORY" \
+                          --region "$AWS_REGION"
+                    else
+                        aws ecr describe-repositories \
+                          --repository-names \
+                          "$HELLO_ECR_REPOSITORY" \
+                          "$USER_ECR_REPOSITORY" \
+                          "$FRONTEND_ECR_REPOSITORY" \
+                          --region "$AWS_REGION"
+                    fi
 
-                    echo "All three ECR repositories exist!"
+                    if [ "$DEPLOY_TARGET" = "frontend" ]; then
+                        echo "Frontend ECR repository exists!"
+                    else
+                        echo "All three ECR repositories exist!"
+                    fi
                 '''
             }
         }
@@ -193,6 +223,9 @@ pipeline {
         }
 
         stage('Build Hello Service Docker Image') {
+            when {
+                expression { params.DEPLOY_TARGET == 'all' }
+            }
             steps {
                 sh '''
                     set -e
@@ -209,6 +242,9 @@ pipeline {
         }
 
         stage('Build User Service Docker Image') {
+            when {
+                expression { params.DEPLOY_TARGET == 'all' }
+            }
             steps {
                 sh '''
                     set -e
@@ -244,16 +280,19 @@ pipeline {
                 sh '''
                     set -e
 
-                    docker push \
-                      "$ECR_REGISTRY/$HELLO_ECR_REPOSITORY:$APP_VERSION"
-
-                    docker push \
-                      "$ECR_REGISTRY/$USER_ECR_REPOSITORY:$APP_VERSION"
-
-                    docker push \
-                      "$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION"
-
-                    echo "All three Docker images pushed to ECR!"
+                    if [ "$DEPLOY_TARGET" = "frontend" ]; then
+                        docker push \
+                          "$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION"
+                        echo "Frontend image pushed to ECR."
+                    else
+                        docker push \
+                          "$ECR_REGISTRY/$HELLO_ECR_REPOSITORY:$APP_VERSION"
+                        docker push \
+                          "$ECR_REGISTRY/$USER_ECR_REPOSITORY:$APP_VERSION"
+                        docker push \
+                          "$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION"
+                        echo "All three Docker images pushed to ECR!"
+                    fi
                 '''
             }
         }
@@ -283,6 +322,9 @@ pipeline {
         }
 
         stage('Create GitHub Release and Upload JARs') {
+            when {
+                expression { params.DEPLOY_TARGET == 'all' }
+            }
             steps {
                 withCredentials([
                     string(

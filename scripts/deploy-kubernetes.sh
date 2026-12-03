@@ -192,6 +192,8 @@ echo "ECR authentication configuration generated."
 echo "Starting Ansible Kubernetes deployment..."
 
 export BUILD_NUMBER="${BUILD_NUMBER:-manual}"
+export DEPLOY_TARGET="${DEPLOY_TARGET:-all}"
+export FRONTEND_IMAGE="$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION"
 export K8S_MANIFEST_SRC="$WORK_DIR/microservices.yaml"
 export K8S_INGRESS_MANIFEST_SRC="$WORK_DIR/ingress.yaml"
 export ECR_DOCKER_CONFIG_SRC="$WORK_DIR/config.json"
