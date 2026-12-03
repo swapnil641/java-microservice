@@ -22,6 +22,7 @@ pipeline {
 
         HELLO_ECR_REPOSITORY = 'hello-service'
         USER_ECR_REPOSITORY = 'user-service'
+        FRONTEND_ECR_REPOSITORY = 'frontend'
 
         GITHUB_REPO = 'swapnil641/java-microservice'
         GITHUB_BRANCH = 'dev'
@@ -47,6 +48,9 @@ pipeline {
 
                     echo "Checking Maven..."
                     mvn -version
+
+                    echo "Checking Node.js..."
+                    node --version || true
 
                     echo "Checking Docker..."
                     docker --version
@@ -95,7 +99,7 @@ pipeline {
 
                     mvn clean verify
 
-                    echo "All services built and tested successfully!"
+                    echo "All Java services built and tested successfully!"
                 '''
             }
         }
@@ -160,10 +164,13 @@ pipeline {
                     set -e
 
                     aws ecr describe-repositories \
-                      --repository-names "$HELLO_ECR_REPOSITORY" "$USER_ECR_REPOSITORY" \
+                      --repository-names \
+                      "$HELLO_ECR_REPOSITORY" \
+                      "$USER_ECR_REPOSITORY" \
+                      "$FRONTEND_ECR_REPOSITORY" \
                       --region "$AWS_REGION"
 
-                    echo "Both ECR repositories exist!"
+                    echo "All three ECR repositories exist!"
                 '''
             }
         }
@@ -217,6 +224,21 @@ pipeline {
             }
         }
 
+        stage('Build Frontend Docker Image') {
+            steps {
+                sh '''
+                    set -e
+
+                    docker build \
+                      -f frontend/Dockerfile \
+                      -t "$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION" \
+                      .
+
+                    echo "React Frontend Docker image built!"
+                '''
+            }
+        }
+
         stage('Push Docker Images to ECR') {
             steps {
                 sh '''
@@ -228,7 +250,10 @@ pipeline {
                     docker push \
                       "$ECR_REGISTRY/$USER_ECR_REPOSITORY:$APP_VERSION"
 
-                    echo "Both Docker images pushed to ECR!"
+                    docker push \
+                      "$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION"
+
+                    echo "All three Docker images pushed to ECR!"
                 '''
             }
         }
@@ -422,6 +447,7 @@ PY
                     <h3>Services</h3>
                     <p>Hello Service: ${env.ECR_REGISTRY}/${env.HELLO_ECR_REPOSITORY}:${env.APP_VERSION}</p>
                     <p>User Service: ${env.ECR_REGISTRY}/${env.USER_ECR_REPOSITORY}:${env.APP_VERSION}</p>
+                    <p>Frontend: ${env.ECR_REGISTRY}/${env.FRONTEND_ECR_REPOSITORY}:${env.APP_VERSION}</p>
 
                     <p><b>S3:</b> Both service JARs uploaded successfully.</p>
                     <p><b>Kubernetes:</b> Deployment stage completed successfully.</p>

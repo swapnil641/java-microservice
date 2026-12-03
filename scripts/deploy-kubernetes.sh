@@ -11,6 +11,7 @@ set +x
 : "${ECR_REGISTRY:?Missing ECR_REGISTRY}"
 : "${HELLO_ECR_REPOSITORY:?Missing HELLO_ECR_REPOSITORY}"
 : "${USER_ECR_REPOSITORY:?Missing USER_ECR_REPOSITORY}"
+: "${FRONTEND_ECR_REPOSITORY:?Missing FRONTEND_ECR_REPOSITORY}"
 : "${APP_VERSION:?Missing APP_VERSION}"
 : "${SSH_KEY_FILE:?Missing SSH_KEY_FILE}"
 : "${SSH_USER:?Missing SSH_USER}"
@@ -36,7 +37,6 @@ echo "======================================"
 
 echo "Hostname: $(hostname)"
 echo "User: $(whoami)"
-echo "Python version:"
 python3 --version
 
 # ==========================================
@@ -135,7 +135,13 @@ sed -i \
     "s|image: user-service:latest|image: $ECR_REGISTRY/$USER_ECR_REPOSITORY:$APP_VERSION|" \
     "$WORK_DIR/microservices.yaml"
 
-echo "Kubernetes manifests prepared."
+sed -i \
+    "s|image: frontend:latest|image: $ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION|" \
+    "$WORK_DIR/microservices.yaml"
+
+echo "Prepared image references:"
+
+grep 'image:' "$WORK_DIR/microservices.yaml"
 
 # ==========================================
 # 8. Generate ECR authentication
@@ -203,5 +209,5 @@ ansible-playbook \
 # ==========================================
 
 echo "======================================"
-echo "Java Microservices Deployment Successful"
+echo "Java Microservices + React Frontend Deployment Successful"
 echo "======================================"
