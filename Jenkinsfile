@@ -1,4 +1,3 @@
-
 pipeline {
     agent {
         label 'ec2-java-agent'
@@ -29,8 +28,6 @@ pipeline {
         HELLO_ECR_REPOSITORY = 'hello-service'
         USER_ECR_REPOSITORY = 'user-service'
         FRONTEND_ECR_REPOSITORY = 'frontend'
-
-        FRONTEND_URL = 'http://32.236.234.116:30080/'
 
         GITHUB_REPO = 'swapnil641/java-microservice'
         GITHUB_BRANCH = 'dev'
@@ -95,6 +92,7 @@ pipeline {
                           -DnewVersion="$APP_VERSION" \
                           -DgenerateBackupPoms=false \
                           -DprocessAllModules=true
+
                         echo "Project versions updated successfully!"
                     else
                         echo "Frontend-only release: skipping Maven version updates."
@@ -286,14 +284,18 @@ pipeline {
                     if [ "$DEPLOY_TARGET" = "frontend" ]; then
                         docker push \
                           "$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION"
+
                         echo "Frontend image pushed to ECR."
                     else
                         docker push \
                           "$ECR_REGISTRY/$HELLO_ECR_REPOSITORY:$APP_VERSION"
+
                         docker push \
                           "$ECR_REGISTRY/$USER_ECR_REPOSITORY:$APP_VERSION"
+
                         docker push \
                           "$ECR_REGISTRY/$FRONTEND_ECR_REPOSITORY:$APP_VERSION"
+
                         echo "All three Docker images pushed to ECR!"
                     fi
                 '''
@@ -320,6 +322,40 @@ pipeline {
 
                         bash scripts/deploy-kubernetes.sh
                     '''
+                }
+            }
+        }
+
+        // Dynamically discover the current control-plane public IP.
+        stage('Discover Frontend URL') {
+            steps {
+                script {
+                    def controlPlanePublicIp = sh(
+                        script: '''
+                            set -e
+
+                            aws ec2 describe-instances \
+                              --region "$AWS_REGION" \
+                              --filters \
+                                "Name=tag:Name,Values=kube-control-plane" \
+                                "Name=instance-state-name,Values=running" \
+                              --query 'Reservations[].Instances[].PublicIpAddress' \
+                              --output text
+                        ''',
+                        returnStdout: true
+                    ).trim()
+
+                    if (!controlPlanePublicIp ||
+                        controlPlanePublicIp == 'None' ||
+                        controlPlanePublicIp.split().length != 1) {
+                        error('Could not find exactly one running kube-control-plane instance with a public IP.')
+                    }
+
+                    env.FRONTEND_URL =
+                        "http://${controlPlanePublicIp}:30080/"
+
+                    echo "Discovered control-plane IP: ${controlPlanePublicIp}"
+                    echo "Frontend URL: ${env.FRONTEND_URL}"
                 }
             }
         }
