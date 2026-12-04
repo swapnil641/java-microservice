@@ -207,7 +207,23 @@ ansible-playbook \
     --user "$SSH_USER"
 
 # ==========================================
-# 10. Deployment completed
+# 10. Deploy Prometheus and Grafana
+# ==========================================
+
+echo "Starting Prometheus and Grafana deployment..."
+
+ANSIBLE_CONFIG="$WORK_DIR/ansible/ansible.cfg" \
+ANSIBLE_HOST_KEY_CHECKING=False \
+ansible-playbook \
+    -i "$WORK_DIR/dynamic-inventory.ini" \
+    "$WORK_DIR/ansible/playbooks/deploy-monitoring.yml" \
+    --private-key "$SSH_KEY_FILE" \
+    --user "$SSH_USER"
+
+echo "Prometheus and Grafana deployment successful!"
+
+# ==========================================
+# 11. Deployment completed
 # ==========================================
 
 echo "======================================"
