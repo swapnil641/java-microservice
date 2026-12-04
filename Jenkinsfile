@@ -1,3 +1,4 @@
+
 pipeline {
     agent {
         label 'ec2-java-agent'
@@ -28,6 +29,8 @@ pipeline {
         HELLO_ECR_REPOSITORY = 'hello-service'
         USER_ECR_REPOSITORY = 'user-service'
         FRONTEND_ECR_REPOSITORY = 'frontend'
+
+        FRONTEND_URL = 'http://32.236.234.116:30080/'
 
         GITHUB_REPO = 'swapnil641/java-microservice'
         GITHUB_BRANCH = 'dev'
@@ -473,40 +476,88 @@ PY
     post {
 
         success {
-            echo "Java Microservices pipeline ${env.APP_VERSION} completed successfully!"
+            script {
+                echo "Java Microservices pipeline ${env.APP_VERSION} completed successfully!"
 
-            emailext(
-                to: 'swapnilpawar641@gmail.com',
-                subject: "SUCCESS: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
-                mimeType: 'text/html',
-                body: """
-                    <h2 style="color:green;">Pipeline Successful!</h2>
+                def deploymentDetails
 
-                    <p><b>Project:</b> Java Microservices</p>
-                    <p><b>Build:</b> ${env.BUILD_NUMBER}</p>
-                    <p><b>Version:</b> ${env.APP_VERSION}</p>
+                if (params.DEPLOY_TARGET == 'frontend') {
+                    deploymentDetails = """
+                        <h3>Frontend Deployment</h3>
 
-                    <h3>Services</h3>
-                    <p>Hello Service: ${env.ECR_REGISTRY}/${env.HELLO_ECR_REPOSITORY}:${env.APP_VERSION}</p>
-                    <p>User Service: ${env.ECR_REGISTRY}/${env.USER_ECR_REPOSITORY}:${env.APP_VERSION}</p>
-                    <p>Frontend: ${env.ECR_REGISTRY}/${env.FRONTEND_ECR_REPOSITORY}:${env.APP_VERSION}</p>
+                        <p><b>Status:</b> Frontend deployed successfully.</p>
 
-                    <p><b>S3:</b> Both service JARs uploaded successfully.</p>
-                    <p><b>Kubernetes:</b> Deployment stage completed successfully.</p>
+                        <p>
+                            <b>Frontend URL:</b>
+                            <a href="${env.FRONTEND_URL}">
+                                Open DevFlow Dashboard
+                            </a>
+                        </p>
 
-                    <p>
-                        <a href="https://github.com/${env.GITHUB_REPO}/releases/tag/${env.APP_VERSION}">
-                            View GitHub Release
-                        </a>
-                    </p>
+                        <p>
+                            <b>Frontend Image:</b><br>
+                            ${env.ECR_REGISTRY}/${env.FRONTEND_ECR_REPOSITORY}:${env.APP_VERSION}
+                        </p>
 
-                    <p>
-                        <a href="${env.BUILD_URL}">
-                            View Jenkins Build
-                        </a>
-                    </p>
-                """
-            )
+                        <p><b>Backend Services:</b> Unchanged</p>
+                        <p><b>Ingress:</b> Unchanged</p>
+                        <p><b>S3 JAR Upload:</b> Skipped (frontend-only deployment)</p>
+                    """
+                } else {
+                    deploymentDetails = """
+                        <h3>Full Application Deployment</h3>
+
+                        <p><b>Hello Service:</b> Deployed</p>
+                        <p><b>User Service:</b> Deployed</p>
+                        <p><b>Frontend:</b> Deployed</p>
+
+                        <p>
+                            <b>Frontend URL:</b>
+                            <a href="${env.FRONTEND_URL}">
+                                Open DevFlow Dashboard
+                            </a>
+                        </p>
+
+                        <p><b>S3:</b> Both service JARs uploaded successfully.</p>
+
+                        <p>
+                            <a href="https://github.com/${env.GITHUB_REPO}/releases/tag/${env.APP_VERSION}">
+                                View GitHub Release
+                            </a>
+                        </p>
+                    """
+                }
+
+                emailext(
+                    to: 'swapnilpawar641@gmail.com',
+                    subject: "SUCCESS: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
+                    mimeType: 'text/html',
+                    body: """
+                        <html>
+                        <body>
+                            <h2 style="color:green;">
+                                Pipeline Successful!
+                            </h2>
+
+                            <p><b>Project:</b> Java Microservices</p>
+                            <p><b>Build:</b> ${env.BUILD_NUMBER}</p>
+                            <p><b>Version:</b> ${env.APP_VERSION}</p>
+                            <p><b>Deployment Target:</b> ${params.DEPLOY_TARGET}</p>
+
+                            ${deploymentDetails}
+
+                            <hr>
+
+                            <p>
+                                <a href="${env.BUILD_URL}">
+                                    View Jenkins Build
+                                </a>
+                            </p>
+                        </body>
+                        </html>
+                    """
+                )
+            }
         }
 
         failure {
@@ -517,18 +568,22 @@ PY
                 subject: "FAILURE: ${env.JOB_NAME} #${env.BUILD_NUMBER}",
                 mimeType: 'text/html',
                 body: """
-                    <h2 style="color:red;">Pipeline Failed!</h2>
+                    <html>
+                    <body>
+                        <h2 style="color:red;">Pipeline Failed!</h2>
 
-                    <p><b>Project:</b> Java Microservices</p>
-                    <p><b>Job:</b> ${env.JOB_NAME}</p>
-                    <p><b>Build Number:</b> ${env.BUILD_NUMBER}</p>
-                    <p><b>Version:</b> ${env.APP_VERSION ?: 'Not available'}</p>
+                        <p><b>Project:</b> Java Microservices</p>
+                        <p><b>Job:</b> ${env.JOB_NAME}</p>
+                        <p><b>Build Number:</b> ${env.BUILD_NUMBER}</p>
+                        <p><b>Version:</b> ${env.APP_VERSION ?: 'Not available'}</p>
 
-                    <p>
-                        <a href="${env.BUILD_URL}console">
-                            View Jenkins Console Output
-                        </a>
-                    </p>
+                        <p>
+                            <a href="${env.BUILD_URL}console">
+                                View Jenkins Console Output
+                            </a>
+                        </p>
+                    </body>
+                    </html>
                 """
             )
         }
