@@ -56,6 +56,78 @@ function App() {
   const [activePage, setActivePage] = useState('Overview')
   const [sidebarOpen, setSidebarOpen] = useState(false)
 
+  const [selectedService, setSelectedService] = useState(null)
+  const [helloResponse, setHelloResponse] = useState('')
+  const [users, setUsers] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState('')
+  const [newUser, setNewUser] = useState({ name: '', email: '' })
+
+  const openHelloService = async () => {
+    setSelectedService('hello')
+    setLoading(true)
+    setError('')
+    setHelloResponse('')
+    try {
+      const response = await fetch('/hello')
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setHelloResponse(await response.text())
+    } catch (err) {
+      setError(`Hello Service error: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const loadUsers = async () => {
+    setLoading(true)
+    setError('')
+    try {
+      const response = await fetch('/users')
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      const data = await response.json()
+      setUsers(Array.isArray(data) ? data : [])
+    } catch (err) {
+      setError(`User Service error: ${err.message}`)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const openUserService = () => {
+    setSelectedService('users')
+    loadUsers()
+  }
+
+  const addUser = async (event) => {
+    event.preventDefault()
+    setError('')
+    try {
+      const response = await fetch('/users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newUser),
+      })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      setNewUser({ name: '', email: '' })
+      await loadUsers()
+    } catch (err) {
+      setError(`Could not add user: ${err.message}`)
+    }
+  }
+
+  const deleteUser = async (id) => {
+    if (!window.confirm('Delete this user?')) return
+    setError('')
+    try {
+      const response = await fetch(`/users/${id}`, { method: 'DELETE' })
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      await loadUsers()
+    } catch (err) {
+      setError(`Could not delete user: ${err.message}`)
+    }
+  }
+
   const navigation = [
     { label: 'Overview', icon: LayoutDashboard },
     { label: 'Services', icon: Server },
@@ -230,7 +302,20 @@ function App() {
 
               <div className="service-list">
                 {services.map(({ name, description, endpoint, status, uptime, icon: Icon, color }) => (
-                  <div className="service-row" key={name}>
+                  <div
+                    className="service-row"
+                    key={name}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => name === 'Hello Service' ? openHelloService() : openUserService()}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter' || event.key === ' ') {
+                        event.preventDefault()
+                        name === 'Hello Service' ? openHelloService() : openUserService()
+                      }
+                    }}
+                    style={{ cursor: 'pointer' }}
+                  >
                     <div className={`service-icon ${color}`}><Icon size={21} /></div>
                     <div className="service-details">
                       <strong>{name}</strong>
@@ -299,6 +384,51 @@ function App() {
               ))}
             </div>
           </section>
+
+
+          {selectedService && (
+            <div className="panel" style={{ marginTop: '20px', padding: '24px' }}>
+              <div className="panel-header">
+                <div>
+                  <h2>{selectedService === 'hello' ? 'Hello Service' : 'User Management'}</h2>
+                  <p>{selectedService === 'hello' ? 'Live Java microservice response' : 'Manage users through User Service'}</p>
+                </div>
+                <button className="text-button" onClick={() => setSelectedService(null)}>Close ×</button>
+              </div>
+
+              {error && <p style={{ color: '#f87171' }}>{error}</p>}
+              {loading && <p>Loading...</p>}
+
+              {selectedService === 'hello' && !loading && (
+                <p style={{ color: '#4adea8' }}>{helloResponse || 'No response received'}</p>
+              )}
+
+              {selectedService === 'users' && (
+                <>
+                  <form onSubmit={addUser} style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '20px' }}>
+                    <input required placeholder="Name" value={newUser.name}
+                      onChange={(e) => setNewUser({ ...newUser, name: e.target.value })} />
+                    <input required type="email" placeholder="Email" value={newUser.email}
+                      onChange={(e) => setNewUser({ ...newUser, email: e.target.value })} />
+                    <button className="primary-button" type="submit"><Plus size={16} /> Add User</button>
+                    <button className="text-button" type="button" onClick={loadUsers}>Refresh</button>
+                  </form>
+
+                  {!loading && users.length === 0 && <p>No users found.</p>}
+
+                  {users.map((user) => (
+                    <div key={user.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '12px 0', borderBottom: '1px solid #222a3e', gap: '12px' }}>
+                      <div>
+                        <strong>{user.name}</strong>
+                        <p>{user.email}</p>
+                      </div>
+                      <button className="text-button" onClick={() => deleteUser(user.id)}>Delete</button>
+                    </div>
+                  ))}
+                </>
+              )}
+            </div>
+          )}
 
           <footer className="page-footer">
             <span>© 2026 DevFlow Control Center</span>
